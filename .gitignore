@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+*.egg-info/
+dist/
+build/
+
+# HRRR data files (can be large)
+*.grib
+*.grib2
+*.grb
+*.grb2
+*.idx
+data/
+hrrr_data/
+downloads/
+cache/
+*.log
+
+# Output files
+output/
+*.csv
+
+# Plots
+*.png
+*.jpg
+*.pdf
+figures/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+secrets.txt
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
