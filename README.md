@@ -1,6 +1,6 @@
 # hrrr-data-retrieval
 
-High-performance Python tool for downloading historical HRRR (High-Resolution Rapid Refresh) weather model data from NOAA archives. Optimized for sailing weather analysis with support for wind speed, wind gust, and regional subsetting.
+Python tool for downloading historical HRRR (High-Resolution Rapid Refresh) weather model data from NOAA archives. Optimized for sailing weather analysis with support for wind speed, wind gust, and regional subsetting.
 
 ## Features
 
