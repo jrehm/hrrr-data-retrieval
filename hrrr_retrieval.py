@@ -9,6 +9,8 @@ chronologically ordered GRIB2 file.
 Pipeline: FastHerbie finds the files -> Herbie downloads only the requested
 fields -> wgrib2 crops each hour -> the hours are checked and concatenated.
 
+Hours that fail are retried at the end of the run (--retries).
+
 Each finished hour is saved as its own file, named by its valid time, in a work
 directory inside the output directory. That makes an interrupted or incomplete
 run resumable (--resume); the work directory is removed once every hour is in
@@ -58,6 +60,9 @@ REQUIRED_FIELDS = {
 }
 
 SOURCES = ["aws", "google", "azure", "nomads"]
+
+# Pause before retry number n is n times this many seconds
+RETRY_PAUSE_S = 5
 
 # HRRR data availability start date
 HRRR_START_DATE = datetime(2014, 9, 30)
@@ -261,7 +266,9 @@ def download_batch(times, search, source, save_dir, max_threads):
     pool = ThreadPoolExecutor(threads)
     try:
         futures = {
-            pool.submit(h.download, search, save_dir=save_dir, errors="raise", verbose=False): h
+            # overwrite: Herbie would otherwise hand back a partial file left by a failed attempt
+            pool.submit(h.download, search, save_dir=save_dir, overwrite=True,
+                        errors="raise", verbose=False): h
             for h in herbie_files
         }
         for future in as_completed(futures):
@@ -269,7 +276,8 @@ def download_batch(times, search, source, save_dir, max_threads):
             try:
                 downloaded[valid_time] = Path(future.result())
             except Exception as e:
-                logger.warning(f"Download failed for {valid_time:%Y-%m-%d %H}Z: {e}")
+                logger.warning(f"Download failed for {valid_time:%Y-%m-%d %H}Z: "
+                               f"{type(e).__name__}: {e}")
     finally:
         # On an interrupt, drop the queued downloads and wait only for those in flight
         pool.shutdown(wait=True, cancel_futures=True)
@@ -323,43 +331,60 @@ def concatenate(files, output_path):
         partial.unlink(missing_ok=True)
 
 
-def fetch_hours(times, args, bbox, variables, work_dir, wgrib2_path, stats):
-    """Download the given hours in batches and store each good one in the work directory"""
+def fetch_pass(times, args, variables, bbox, work_dir, save_dir, wgrib2_path, stats):
+    """Go through the given hours once, in batches, storing each good one in the work directory"""
     size = args.batch_size or len(times)
     batches = [times[i:i + size] for i in range(0, len(times), size)]
     search = VARIABLE_PRESETS[variables]
     logger.info(f"Processing {len(batches)} batch(es) of up to {min(size, len(times))} files")
-    logger.info(f"Search string: {search}")
 
     started = time.time()
+    for number, batch in enumerate(batches, start=1):
+        logger.info(f"=== Batch {number}/{len(batches)}: {len(batch)} files ===")
+        try:
+            downloaded = download_batch(batch, search, args.source, save_dir,
+                                        args.max_threads)
+        except ImportError:
+            raise
+        except Exception as e:
+            logger.error(f"Batch {number} failed: {e}")
+            continue
+
+        for valid_time, raw_file in sorted(downloaded.items()):
+            if raw_file.is_file():
+                stats["downloaded_files"] += 1
+                stats["downloaded_bytes"] += raw_file.stat().st_size
+            save_hour(raw_file, valid_time, work_dir, bbox,
+                      REQUIRED_FIELDS[variables], wgrib2_path)
+            if not args.save_dir:
+                raw_file.unlink(missing_ok=True)
+
+        if number < len(batches):
+            per_batch = (time.time() - started) / number
+            remaining = per_batch * (len(batches) - number)
+            logger.info(f"Progress: {number / len(batches):.0%} - "
+                        f"~{remaining / 60:.1f}m remaining")
+
+
+def fetch_hours(times, args, bbox, variables, work_dir, wgrib2_path, stats):
+    """Fetch the given hours, then go back for any that failed, up to args.retries times"""
+    logger.info(f"Search string: {VARIABLE_PRESETS[variables]}")
+
     with tempfile.TemporaryDirectory(prefix="hrrr_", ignore_cleanup_errors=True) as temp_dir:
         save_dir = Path(args.save_dir or temp_dir)
 
-        for number, batch in enumerate(batches, start=1):
-            logger.info(f"=== Batch {number}/{len(batches)}: {len(batch)} files ===")
-            try:
-                downloaded = download_batch(batch, search, args.source, save_dir,
-                                            args.max_threads)
-            except ImportError:
-                raise
-            except Exception as e:
-                logger.error(f"Batch {number} failed: {e}")
-                continue
-
-            for valid_time, raw_file in sorted(downloaded.items()):
-                if raw_file.is_file():
-                    stats["downloaded_files"] += 1
-                    stats["downloaded_bytes"] += raw_file.stat().st_size
-                save_hour(raw_file, valid_time, work_dir, bbox,
-                          REQUIRED_FIELDS[variables], wgrib2_path)
-                if not args.save_dir:
-                    raw_file.unlink(missing_ok=True)
-
-            if number < len(batches):
-                per_batch = (time.time() - started) / number
-                remaining = per_batch * (len(batches) - number)
-                logger.info(f"Progress: {number / len(batches):.0%} - "
-                            f"~{remaining / 60:.1f}m remaining")
+        pending = times
+        for attempt in range(args.retries + 1):
+            if attempt:
+                pause = RETRY_PAUSE_S * attempt
+                logger.info(f"Retry {attempt}/{args.retries} in {pause}s, "
+                            f"hours left: {len(pending)}")
+                time.sleep(pause)
+            fetch_pass(pending, args, variables, bbox, work_dir, save_dir,
+                       wgrib2_path, stats)
+            pending = [t for t in pending if not hour_path(work_dir, t).exists()]
+            if not pending:
+                break
 
 
 def run(args):
@@ -527,6 +552,8 @@ def build_parser():
                         help="Maximum threads for downloads")
     parser.add_argument("--batch-size", type=non_negative_int, default=168,
                         help="Files per batch (0=all at once)")
+    parser.add_argument("--retries", type=non_negative_int, default=2,
+                        help="Extra attempts for hours that fail")
     parser.add_argument("--save-dir",
                         help="Keep the downloaded full-area files here "
                              "(default: temporary, deleted after use)")

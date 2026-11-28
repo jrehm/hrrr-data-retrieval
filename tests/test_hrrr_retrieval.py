@@ -120,6 +120,7 @@ def test_download_batch_uses_the_requested_source(tmp_path, monkeypatch):
             self.date, self.ok = date, ok
 
         def download(self, search, **kwargs):
+            seen["download"] = kwargs
             if not self.ok:
                 raise OSError("connection reset")
             return tmp_path / f"{self.date:%H}.grib2"
@@ -136,6 +137,7 @@ def test_download_batch_uses_the_requested_source(tmp_path, monkeypatch):
     result = hrrr.download_batch(times, "search", "google", tmp_path, 4)
 
     assert seen["priority"] == ["google"]
+    assert seen["download"]["overwrite"] is True  # never reuse a partial file
     assert result == {times[0]: tmp_path / "00.grib2"}
 
 
@@ -151,7 +153,9 @@ class FakeArchive:
     def __init__(self, monkeypatch):
         self.absent = set()
         self.bad_subset = set()
+        self.fail_once = set()
         self.requested = []
+        monkeypatch.setattr(hrrr, "RETRY_PAUSE_S", 0)
         monkeypatch.setattr(hrrr, "download_batch", self.download)
         monkeypatch.setattr(hrrr, "find_wgrib2", lambda: "wgrib2")
         monkeypatch.setattr(hrrr, "subset_area_wgrib2", self.subset)
@@ -162,6 +166,9 @@ class FakeArchive:
         result = {}
         for t in times:
             if t in self.absent:
+                continue
+            if t in self.fail_once:
+                self.fail_once.remove(t)
                 continue
             path = Path(save_dir) / f"{t:%Y%m%d}" / f"subset_same__t{t:%H}z.grib2"
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -230,6 +237,47 @@ def test_saved_hours_are_not_reused(tmp_path, archive, second_run):
     archive.requested.clear()
     assert run(tmp_path, *second_run) == hrrr.EXIT_OK
     assert len(archive.requested) == 4
+
+
+def test_failed_hour_is_retried_in_the_same_run(tmp_path, archive):
+    archive.fail_once.add(BAD)
+    assert run(tmp_path) == hrrr.EXIT_OK
+    assert archive.requested[4:] == [BAD]  # only the failed hour is fetched again
+    assert hours(tmp_path) == ALL_HOURS
+    assert leftovers(tmp_path) == []
+
+
+def test_failed_batch_is_retried(tmp_path, archive, monkeypatch):
+    calls = []
+
+    def first_call_fails(times, *args):
+        calls.append(list(times))
+        if len(calls) == 1:
+            raise OSError("network down")
+        return archive.download(times, *args)
+
+    monkeypatch.setattr(hrrr, "download_batch", first_call_fails)
+    assert run(tmp_path, "--batch-size", "2") == hrrr.EXIT_OK
+    assert calls[-1] == calls[0]
+    assert hours(tmp_path) == ALL_HOURS
+
+
+@pytest.mark.parametrize("extra, attempts", [([], 3), (["--retries", "0"], 1),
+                                             (["--retries", "4"], 5)])
+def test_retry_limit(tmp_path, archive, extra, attempts):
+    archive.absent.add(BAD)
+    assert run(tmp_path, *extra) == hrrr.EXIT_INCOMPLETE
+    assert archive.requested.count(BAD) == attempts
+    assert len(archive.requested) == 3 + attempts
+
+
+def test_retry_pauses_grow(tmp_path, archive, monkeypatch):
+    pauses = []
+    monkeypatch.setattr(hrrr, "RETRY_PAUSE_S", 5)
+    monkeypatch.setattr(hrrr.time, "sleep", pauses.append)
+    archive.absent.add(BAD)
+    run(tmp_path)
+    assert pauses == [5, 10]
 
 
 def test_interrupt_then_resume(tmp_path, archive, monkeypatch):
