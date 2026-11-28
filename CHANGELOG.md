@@ -7,6 +7,8 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-11-28
+
 ### Removed
 - `--source azure`. Herbie reaches Azure through a rate-limited signing service, so runs reported
   hours as missing that the archive has (a one-day test found 0 of 24). Use `aws` or `google`.
