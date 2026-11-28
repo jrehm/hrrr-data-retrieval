@@ -10,6 +10,7 @@ venv/
 *.egg-info/
 dist/
 build/
+.pytest_cache/
 
 # HRRR data files (can be large)
 *.grib
@@ -17,6 +18,9 @@ build/
 *.grb
 *.grb2
 *.idx
+*.part
+wind_data/
+.work_*/
 data/
 hrrr_data/
 downloads/
@@ -42,6 +46,9 @@ figures/
 # OS
 .DS_Store
 Thumbs.db
+
+# Claude Code local files
+.claude/settings.local.json
 
 # Environment
 .env
