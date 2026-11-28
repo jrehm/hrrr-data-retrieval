@@ -1,2 +1,3 @@
-herbie-data>=0.0.10
-pandas>=2.0.0
+# Python 3.11+. wgrib2 is also required for area subsetting (see README.md).
+herbie-data>=2025.11.3
+pandas>=2.2
