@@ -21,7 +21,7 @@ Downloads HRRR analysis data (F00) for:
 ```
 CLI args -> per batch: FastHerbie finds files -> Herbie downloads the wanted fields
          -> per hour: wgrib2 crop -> check -> <output-dir>/.work_*/YYYYMMDDHH.grib2
-         -> concatenate in time order -> output .grib2
+         -> retry unsaved hours -> concatenate in time order -> output .grib2
 ```
 
 **Key files**:
@@ -56,6 +56,8 @@ Locked to the analysis hour because the use is validation against observations.
 
 - **Herbie source selection**: use `priority=[source]`. A `source=` argument to `Herbie` or
   `FastHerbie` is accepted and ignored.
+- **Herbie partial files**: `download` returns an existing subset file without checking it, and a
+  failed download can leave one half written. Pass `overwrite=True`.
 - **Herbie errors**: `download` only warns by default; pass `errors="raise"`.
 - **NOMADS**: Herbie drops it for dates older than 14 days.
 - **HRRR archive**: from 2014-09-30, with gaps in 2014-2016.

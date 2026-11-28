@@ -8,7 +8,7 @@ NOAA archives, crops it to a sailing area and writes one chronologically ordered
   [Herbie](https://herbie.readthedocs.io/)
 - Cropping with wgrib2 (about 97% smaller for the Great Lakes region)
 - Every hour is checked before it enters the output; missing hours are listed
-- Interrupted or incomplete runs can be resumed
+- Failed hours are retried automatically, and interrupted or incomplete runs can be resumed
 
 > **Used the old script**, `HRRR_historical_data_retrieval_v1.0.py`? Its output files can contain
 > wrong hours. [Check them](#checking-files-made-with-100).
@@ -72,6 +72,7 @@ Dates are UTC and the end date is included (through 23Z).
 | `--source` | `aws` | `aws`, `google`, `azure` or `nomads` (recent days only). Only this source is used |
 | `--max-threads` | `50` | Parallel downloads |
 | `--batch-size` | `168` | Files per batch; `0` for one batch |
+| `--retries` | `2` | Extra attempts for hours that fail, after pauses of 5 s, 10 s and so on; `0` turns this off |
 | `--save-dir` | temporary | Keep the downloaded full-area files here |
 | `--resume` | off | Keep hours already saved and fetch only the rest |
 | `--verbose`, `-v` | off | Debug logging, including the full list of missing hours |
@@ -125,7 +126,7 @@ Each finished hour is saved in a `.work_*` directory inside the output directory
 requested hour is retrieved, the output is written and that directory is removed. Otherwise:
 
 - **Interrupted** (Ctrl+C or termination): no output yet. Run the same command with `--resume`.
-- **Hours missing**: the output is written without them, they are listed, and the exit status is 3.
+- **Hours missing** after the retries: the output is written without them, they are listed, and the exit status is 3.
   `--resume` retries only those hours and rewrites the output. If they are gaps in the archive,
   delete the `.work_*` directory when you are done.
 
@@ -148,7 +149,7 @@ dates, variables or area starts a separate work directory.
 | Hours missing | Retry with `--resume`, or try another `--source`. The 2014–2016 archive has real gaps, and the latest hours take a while to appear |
 | "No files were retrieved" | Check the dates and your connection; try a single recent day |
 | Slow downloads | Raise `--max-threads`, or switch `--source` |
-| Unreliable connection | `--batch-size 24 --max-threads 10`, then `--resume` |
+| Unreliable connection | `--batch-size 24 --max-threads 10 --retries 5`, then `--resume` if needed |
 | High disk or memory use | Lower `--batch-size` |
 
 ### Checking files made with 1.0.0

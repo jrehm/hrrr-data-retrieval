@@ -7,6 +7,15 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Hours that fail are retried automatically at the end of the run, twice by default (`--retries`).
+  Runs with hours that are missing from the archive take a few seconds longer.
+
+### Fixed
+- A file left half written by a failed download could be reused instead of downloaded again. With
+  `--save-dir`, that hour could then fail on every later run. Files already in `--save-dir` are now
+  downloaded afresh.
+
 ## [2.0.0] - 2026-11-28
 
 ### Fixed
