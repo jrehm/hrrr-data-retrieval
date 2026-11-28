@@ -34,7 +34,7 @@ from pathlib import Path
 
 import pandas as pd
 
-__version__ = "1.0.0"
+__version__ = "2.0.0"
 
 logger = logging.getLogger("hrrr_retrieval")
 

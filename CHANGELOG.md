@@ -7,6 +7,8 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-11-28
+
 ### Fixed
 - **Output files could silently contain the wrong hours.** The cropped temporary files were named
   after Herbie's download filename, which can repeat on different dates, so one hour overwrote

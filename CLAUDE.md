@@ -5,7 +5,7 @@ and writes one GRIB2 file. Used for sailing weather analysis on Lakes Huron and 
 
 ## Project State
 
-**Current version**: 1.0.0, with fixes under `[Unreleased]` in `CHANGELOG.md`
+**Current version**: 2.0.0
 **Status**: Maintenance
 **Stack**: Python 3.11+, Herbie/FastHerbie, pandas, wgrib2
 
