@@ -7,6 +7,8 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-11-28
+
 ### Added
 - Hours that fail are retried automatically at the end of the run, twice by default (`--retries`).
   Runs with hours that are missing from the archive take a few seconds longer.
