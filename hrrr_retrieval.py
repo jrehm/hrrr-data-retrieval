@@ -59,7 +59,9 @@ REQUIRED_FIELDS = {
     "wind-gust": {"UGRD", "VGRD", "GUST"},
 }
 
-SOURCES = ["aws", "google", "azure", "nomads"]
+# Azure is not offered: Herbie reaches it through a rate-limited signing service, so most of a
+# batch is reported as missing.
+SOURCES = ["aws", "google", "nomads"]
 
 # Pause before retry number n is n times this many seconds
 RETRY_PAUSE_S = 5

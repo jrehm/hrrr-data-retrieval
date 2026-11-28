@@ -56,6 +56,8 @@ Locked to the analysis hour because the use is validation against observations.
 
 - **Herbie source selection**: use `priority=[source]`. A `source=` argument to `Herbie` or
   `FastHerbie` is accepted and ignored.
+- **Herbie and Azure**: Herbie signs each Azure URL through a rate-limited service. Single lookups
+  work, but batches come back mostly empty (`KeyError: 'href'`), so `azure` is not in `SOURCES`.
 - **Herbie partial files**: `download` returns an existing subset file without checking it, and a
   failed download can leave one half written. Pass `overwrite=True`.
 - **Herbie errors**: `download` only warns by default; pass `errors="raise"`.

@@ -69,7 +69,7 @@ Dates are UTC and the end date is included (through 23Z).
 | `--include-gust` | off | Add surface gust |
 | `--output-dir` | `./wind_data` | Output directory |
 | `--output-name` | generated | Custom filename |
-| `--source` | `aws` | `aws`, `google`, `azure` or `nomads` (recent days only). Only this source is used |
+| `--source` | `aws` | `aws`, `google` or `nomads` (recent days only). Only this source is used |
 | `--max-threads` | `50` | Parallel downloads |
 | `--batch-size` | `168` | Files per batch; `0` for one batch |
 | `--retries` | `2` | Extra attempts for hours that fail, after pauses of 5 s, 10 s and so on; `0` turns this off |

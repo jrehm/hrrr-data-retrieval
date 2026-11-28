@@ -309,6 +309,13 @@ def test_save_dir_keeps_downloads(tmp_path, archive):
     assert len(list(cache.rglob("*.grib2"))) == 4
 
 
+def test_azure_is_not_offered(capsys):
+    with pytest.raises(SystemExit):
+        hrrr.build_parser().parse_args(["--start-date", "2025-07-02", "--end-date", "2025-07-02",
+                                        "--source", "azure"])
+    assert "invalid choice: 'azure'" in capsys.readouterr().err
+
+
 def test_date_before_archive(tmp_path):
     assert hrrr.main(["--start-date", "2014-01-01", "--end-date", "2014-01-02",
                       "--output-dir", str(tmp_path)]) == hrrr.EXIT_ERROR
